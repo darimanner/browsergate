@@ -7,7 +7,7 @@ services:
   chrome:
     build: { context: ., dockerfile: engines/chrome/Dockerfile }
     environment:
-      POOL_SIZE: ${POOL_SIZE:-5}
+      POOL_SIZE: ${CHROME_POOL_SIZE:-5}
       HEADLESS: ${CHROME_HEADLESS:-0}
     restart: unless-stopped
     profiles: [ chrome, all ]
@@ -30,7 +30,7 @@ services:
     volumes:
       - ./gateway/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     environment:
-      POOL_SIZE: ${POOL_SIZE:-5}
+      POOL_SIZE: ${CHROME_POOL_SIZE:-5}
       FIREFOX_SESSIONS: ${FIREFOX_SESSIONS:-20}
     # Local only; change the interface to serve clients on other hosts.
     ports:

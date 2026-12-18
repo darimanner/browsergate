@@ -43,13 +43,33 @@ flowchart LR
 Each node runs `node/agent.py`, which keeps browsers ready and bridges the
 client's websocket to one of them. The engine module decides the mode:
 
-| Mode | Engine | Behaviour | Capacity |
+| Mode | Engine | Behaviour | Capacity per node |
 | --- | --- | --- | --- |
-| `pool` | chrome | one browser process per session, replaced after the client leaves | `POOL_SIZE` |
-| `shared` | firefox | one long-lived browser, a new context per client | `MAX_SESSIONS` |
+| `pool` | chrome | one browser process per client, killed after the client leaves and replaced by a fresh one | `CHROME_POOL_SIZE` processes |
+| `shared` | firefox | one long-lived browser, a new context per client | `FIREFOX_SESSIONS` contexts |
 
-HAProxy gives every node `maxconn` equal to its capacity, so extra clients wait
-in the queue until a browser frees up.
+The engines differ because of where a browser keeps its fingerprint. Stock
+Chrome has one per process, so two clients in one Chrome would look like the
+same device: each client gets its own process, and processes are started ahead
+of time ("warm") so a client does not wait for a launch. Camoucat gives every
+context its own fingerprint, and a context opens in well under a second, so one
+browser serves many clients and there is nothing to warm up.
+
+### When a node is full
+
+HAProxy gives every node `maxconn` equal to its capacity. With
+`CHROME_POOL_SIZE=5` and five clients connected, a sixth client:
+
+1. goes to another Chrome node with a free slot, if there is one;
+2. otherwise waits in the gateway queue. When a client leaves, its browser is
+   killed and a fresh one starts; the queued client gets the next ready
+   browser, so it may wait for that launch too;
+3. gets HTTP 503 if it waits longer than `timeout queue` (120 s in
+   `gateway/haproxy.cfg`).
+
+A node never runs more than `CHROME_POOL_SIZE` Chrome processes: ready,
+launching and in use together. Firefox nodes work the same way with
+`FIREFOX_SESSIONS` contexts.
 
 ## Quick start
 
@@ -107,8 +127,8 @@ Set in `.env`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `POOL_SIZE` | `5` | warm browsers per Chrome node |
-| `FIREFOX_SESSIONS` | `20` | concurrent contexts per Firefox node |
+| `CHROME_POOL_SIZE` | `5` | Chrome processes per Chrome node, one per client |
+| `FIREFOX_SESSIONS` | `20` | contexts per Firefox node, all in one browser |
 | `CHROME_HEADLESS` | `0` | `1` runs Chrome with `--headless=new`, `0` runs it headed on Xvfb |
 | `FIREFOX_HEADLESS` | `1` | `1` runs Camoucat headless, `0` runs it headed on Xvfb |
 

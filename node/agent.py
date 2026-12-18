@@ -81,6 +81,7 @@ class Stats:
 stats = Stats()
 ready: asyncio.Queue[Browser] = asyncio.Queue()
 launching = 0
+in_use = 0  # pool browsers held by clients
 shared: Browser | None = None
 shared_slots = asyncio.Semaphore(MAX_SESSIONS)
 
@@ -112,9 +113,9 @@ async def launch(proxy: str | None = None) -> Browser:
 
 
 async def refill() -> None:
-    """Keep ready + launching at POOL_SIZE."""
+    """Keep ready + launching + in use at POOL_SIZE, so a node never runs more than POOL_SIZE browsers."""
     global launching
-    while ready.qsize() + launching < POOL_SIZE:
+    while ready.qsize() + launching + in_use < POOL_SIZE:
         launching += 1
         asyncio.create_task(launch_into_pool())
 
@@ -155,6 +156,7 @@ async def bridge(request: web.Request, upstream_url: str) -> web.WebSocketRespon
 
 
 async def session(request: web.Request) -> web.WebSocketResponse:
+    global in_use
     stats.sessions += 1
     stats.active += 1
     started = time.perf_counter()
@@ -169,12 +171,15 @@ async def session(request: web.Request) -> web.WebSocketResponse:
         # ?proxy=... gets a dedicated cold process instead of a warm one.
         proxy = request.query.get("proxy") if getattr(engine, "PROXY_AT_LAUNCH", False) else None
         browser = await launch(proxy) if proxy else await ready.get()
+        if not proxy:
+            in_use += 1
         stats.wait_ms.append((time.perf_counter() - started) * 1000)
         try:
             return await bridge(request, browser.ws_url)
         finally:
             await browser.kill()
             if not proxy:
+                in_use -= 1
                 await refill()
     finally:
         stats.active -= 1
