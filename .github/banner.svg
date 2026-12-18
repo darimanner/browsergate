@@ -7,7 +7,7 @@
 
   <rect width="1200" height="430" rx="18" fill="#0d1117"/>
 
-  <text x="60" y="88" font-size="48" font-weight="600" fill="#e6edf3">browser<tspan fill="#7d9cc4">gate</tspan></text>
+  <text x="60" y="88" font-size="48" font-weight="600" fill="#e6edf3">browser<tspan fill="#5b8fe0">gate</tspan></text>
   <text x="62" y="122" font-size="19" fill="#7d8590">One websocket address for a fleet of warm browsers</text>
 
   <!-- clients -->
@@ -27,11 +27,11 @@
   </g>
 
   <!-- gateway -->
-  <rect x="380" y="200" width="250" height="150" rx="14" fill="#151a21" stroke="#7d9cc4" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="380" y="200" width="250" height="150" rx="14" fill="#151a21" stroke="#5b8fe0" stroke-opacity="0.55" stroke-width="1.5"/>
   <text x="505" y="236" text-anchor="middle" font-size="19" font-weight="600" fill="#e6edf3">gateway</text>
   <text x="505" y="261" text-anchor="middle" font-size="14" fill="#7d8590">HAProxy :9000, leastconn</text>
   <text x="432" y="316" font-size="13" fill="#7d8590">queue</text>
-  <g fill="#7d9cc4">
+  <g fill="#5b8fe0">
     <rect x="482" y="304" width="16" height="16" rx="4" opacity="0.7"/>
     <rect x="504" y="304" width="16" height="16" rx="4" opacity="0.45"/>
     <rect x="526" y="304" width="16" height="16" rx="4" opacity="0.25"/>
@@ -47,11 +47,11 @@
   <text x="764" y="201" font-size="17" font-weight="600" fill="#e6edf3">firefox node</text>
   <text x="764" y="224" font-size="13" fill="#7d8590">one Camoucat browser, a context per client</text>
   <g stroke-width="1.5">
-    <rect x="764" y="240" width="54" height="18" rx="5" fill="#7d9cc4" fill-opacity="0.7" stroke="none"/>
-    <rect x="826" y="240" width="54" height="18" rx="5" fill="#7d9cc4" fill-opacity="0.7" stroke="none"/>
-    <rect x="888" y="240" width="54" height="18" rx="5" fill="#7d9cc4" fill-opacity="0.7" stroke="none"/>
-    <rect x="950" y="240" width="54" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
-    <rect x="1012" y="240" width="54" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
+    <rect x="764" y="240" width="48" height="18" rx="5" fill="#5b8fe0" fill-opacity="0.75" stroke="none"/>
+    <rect x="820" y="240" width="48" height="18" rx="5" fill="#5b8fe0" fill-opacity="0.75" stroke="none"/>
+    <rect x="876" y="240" width="48" height="18" rx="5" fill="#5b8fe0" fill-opacity="0.75" stroke="none"/>
+    <rect x="932" y="240" width="48" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
+    <rect x="988" y="240" width="48" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
   </g>
 
   <!-- chrome node -->
@@ -59,11 +59,11 @@
   <text x="764" y="321" font-size="17" font-weight="600" fill="#e6edf3">chrome node</text>
   <text x="764" y="344" font-size="13" fill="#7d8590">warm pool, a fresh Chrome per client</text>
   <g stroke-width="1.5">
-    <circle cx="775" cy="369" r="9" fill="#7d9cc4" fill-opacity="0.7" stroke="none"/>
-    <circle cx="805" cy="369" r="9" fill="#7d9cc4" fill-opacity="0.7" stroke="none"/>
-    <circle cx="835" cy="369" r="9" fill="none" stroke="#3a414a"/>
-    <circle cx="865" cy="369" r="9" fill="none" stroke="#3a414a"/>
-    <circle cx="895" cy="369" r="9" fill="none" stroke="#3a414a"/>
+    <rect x="764" y="360" width="48" height="18" rx="5" fill="#5b8fe0" fill-opacity="0.75" stroke="none"/>
+    <rect x="820" y="360" width="48" height="18" rx="5" fill="#5b8fe0" fill-opacity="0.75" stroke="none"/>
+    <rect x="876" y="360" width="48" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
+    <rect x="932" y="360" width="48" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
+    <rect x="988" y="360" width="48" height="18" rx="5" fill="none" stroke="#3a414a" stroke-dasharray="4 4"/>
   </g>
-  <text x="918" y="374" font-size="12" fill="#5c6570">in use / ready</text>
+  <text x="1052" y="373" font-size="12" fill="#5c6570">in use / free</text>
 </svg>
