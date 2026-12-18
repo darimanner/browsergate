@@ -1,0 +1,37 @@
+# Gateway plus one service per engine. Engines sit behind profiles so a laptop
+# can run one at a time: `docker compose --profile chrome up -d`.
+# Scale a node with `--scale chrome=3`; the gateway finds replicas via DNS.
+
+services:
+  gateway:
+    image: haproxy:3.5-alpine
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    environment:
+      POOL_SIZE: ${POOL_SIZE:-5}
+      FIREFOX_SESSIONS: ${FIREFOX_SESSIONS:-20}
+    volumes:
+      - ./gateway/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+  firefox:
+    image: browsergate-firefox
+    build: { context: ., dockerfile: engines/firefox/Dockerfile }
+    restart: unless-stopped
+    environment:
+      MAX_SESSIONS: ${FIREFOX_SESSIONS:-20}
+    profiles: [ firefox, all ]
+    shm_size: 1g
+
+  chrome:
+    image: browsergate-chrome
+    build: { context: ., dockerfile: engines/chrome/Dockerfile }
+    restart: unless-stopped
+    shm_size: 1g
+    # Chrome's sandbox needs user namespaces, which the default seccomp profile
+    # blocks; the alternative, --no-sandbox, is a detectable trait.
+    security_opt: [ seccomp=unconfined ]
+    environment:
+      POOL_SIZE: ${POOL_SIZE:-5}
+      HEADLESS: ${HEADLESS:-0}
+    profiles: [ chrome, all ]
