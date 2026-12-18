@@ -1,8 +1,12 @@
 ENGINES ?= firefox chrome
 # Must match the Playwright version in engines/firefox/Dockerfile.
 PLAYWRIGHT ?= 1.62.0
+RUFF     := uvx ruff@0.17.8
+HADOLINT := docker run --rm -v "$(CURDIR):/app" -w /app hadolint/hadolint:v2.16.1 hadolint
+DCLINT   := docker run --rm -v "$(CURDIR):/app" -w /app zavoloklom/dclint:3.1.0
+HAPROXY  := docker run --rm -v "$(CURDIR)/gateway/haproxy.cfg:/c.cfg:ro" -e POOL_SIZE=1 -e FIREFOX_SESSIONS=1 haproxy:3.5-alpine
 
-.PHONY: help up down status logs smoke
+.PHONY: help up down status logs smoke lint format
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -22,3 +26,15 @@ logs: ## follow the logs of all running containers
 smoke: ## open a page through the gateway on both engines
 	uv run --with playwright==$(PLAYWRIGHT) python examples/smoke.py ws://localhost:9000/chrome cdp
 	uv run --with playwright==$(PLAYWRIGHT) python examples/smoke.py ws://localhost:9000/firefox playwright
+
+lint: ## ruff, hadolint, dclint, compose and HAProxy config checks
+	$(RUFF) check node examples
+	$(RUFF) format --check node examples
+	$(HADOLINT) engines/*/Dockerfile
+	$(DCLINT) compose.yml
+	docker compose --profile all config -q
+	$(HAPROXY) haproxy -c -f /c.cfg
+
+format: ## apply ruff fixes and formatting
+	$(RUFF) check --fix node examples
+	$(RUFF) format node examples

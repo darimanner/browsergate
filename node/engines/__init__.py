@@ -46,7 +46,7 @@ async def cdp_ws_url(port: int, proc: asyncio.subprocess.Process) -> str:
                     if resp.status == 200:
                         url: str = (await resp.json(content_type=None))["webSocketDebuggerUrl"]
                         return url
-            except (ClientError, OSError, KeyError, ValueError):
+            except ClientError, OSError, KeyError, ValueError:
                 pass
             await asyncio.sleep(0.05)
 

@@ -17,8 +17,10 @@ def argv(port: int, profile: str, seed: int) -> list[str]:
         "headless": True,
         "port": port,
         "ws_path": "pw",
-        # Noise lets contexts claim another OS than this Linux host, but it reads
-        # as a privacy-hardened Firefox. Off: contexts must claim linux.
+        # The image keeps only Linux fonts, so the fingerprint must claim Linux too.
+        "os": "linux",
+        # Noise would let it claim another OS than this Linux host, but it reads
+        # as a privacy-hardened Firefox.
         "canvas_noise": os.environ.get("CANVAS_NOISE", "0") == "1",
         "i_know_what_im_doing": True,
         "block_images": os.environ.get("BLOCK_IMAGES") == "1",

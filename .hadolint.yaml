@@ -1,0 +1,5 @@
+ignored:
+  # apt packages stay unpinned so a rebuild picks up security fixes
+  - DL3008
+  # Chrome for Linux exists only for amd64, so its image pins the platform
+  - DL3029

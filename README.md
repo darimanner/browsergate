@@ -1,62 +1,90 @@
+<div align="center">
+
 # browsergate
 
-A self-hosted gateway for headless browsers. Clients connect to one websocket
-address and drive a warm browser through the Playwright API; the gateway spreads
-sessions over browser nodes and queues clients when every browser is busy.
+**One websocket address for a fleet of warm headless browsers.**
 
+Point Playwright at the gateway and get a Firefox or Chrome that is already running;
+the gateway balances sessions across nodes and queues clients when every browser is busy.
+
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Python 3.14](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
+![Playwright](https://img.shields.io/badge/client-Playwright-2EAD33?logo=playwright&logoColor=white)
+![HAProxy](https://img.shields.io/badge/gateway-HAProxy%203.5-106DA9)
+![Docker Compose](https://img.shields.io/badge/run-Docker%20Compose-2496ED?logo=docker&logoColor=white)
+
+</div>
+
+## Features
+
+- **Warm browsers.** Nodes start browsers ahead of time, so a client connects
+  without paying the launch cost.
+- **Two engines.** Camoucat (a Firefox build) over the Playwright protocol, and
+  the latest stable Google Chrome over CDP.
+- **One entry point.** HAProxy routes by path, balances by least connections and
+  queues clients instead of overloading a node.
+- **Fresh state per session.** Chrome nodes kill each browser after its session
+  and launch a new one; the Firefox node gives every client its own context.
+- **Scales with one flag.** `docker compose up --scale chrome=3`; the gateway
+  finds new replicas through Docker DNS.
+- **Plain Playwright client.** Any language with a Playwright client can connect.
+
+## How it works
+
+```mermaid
+flowchart LR
+    C1[Playwright client] -->|ws| G
+    C2[Playwright client] -->|ws| G
+    G[HAProxy :9000<br/>leastconn + queue] --> F[firefox node<br/>shared browser]
+    G --> CH1[chrome node<br/>warm pool]
+    G --> CH2[chrome node<br/>warm pool]
 ```
-client (Playwright) --ws--> HAProxy :9000 --leastconn--> node (agent.py) --> browser
-                                  |                          |
-                                  +-- queue when full        +-- warm pool / shared browser
-```
 
-## Engines
+Each node runs `node/agent.py`, which keeps browsers ready and bridges the
+client's websocket to one of them. The engine module decides the mode:
 
-| Address | Browser | Client call |
-| --- | --- | --- |
-| `ws://localhost:9000/firefox` | Camoucat (Firefox), Playwright protocol | `playwright.firefox.connect(url)` |
-| `ws://localhost:9000/chrome` | Google Chrome stable, CDP | `playwright.chromium.connect_over_cdp(url)` |
-| `http://localhost:9000/status/<engine>` | pool stats of a node | `curl` |
+| Mode | Engine | Behaviour | Capacity |
+| --- | --- | --- | --- |
+| `pool` | chrome | one browser process per session, replaced after the client leaves | `POOL_SIZE` |
+| `shared` | firefox | one long-lived browser, a new context per client | `MAX_SESSIONS` |
 
-The Firefox node is a Playwright server, so the client's Playwright version must
-match the one in `engines/firefox/Dockerfile` (1.62). The Chrome node speaks CDP
-and works with any recent Playwright or Patchright client.
+HAProxy gives every node `maxconn` equal to its capacity, so extra clients wait
+in the queue until a browser frees up.
 
-## Node modes
-
-Each engine module in `node/engines/` picks one:
-
-- **pool** (chrome): one browser process per session. `POOL_SIZE` processes wait
-  ready; a client takes one, and when it disconnects the process is killed and a
-  fresh one is launched in the background.
-- **shared** (firefox): one long-lived browser; each client opens its own
-  context in it. `MAX_SESSIONS` caps the node.
-
-HAProxy gives each node `maxconn` equal to its capacity, so extra clients wait
-in the queue instead of overloading a node.
-
-## Run
+## Quick start
 
 ```sh
 cp .env.example .env
-make up                      # gateway + firefox + chrome
-make status
-make smoke                   # open example.com through both engines
-make up ENGINES=chrome       # one engine only
-docker compose --profile chrome up -d --scale chrome=3
-docker compose build --pull --no-cache    # pick up the newest browser builds
+make up        # build and start the gateway, firefox and chrome
+make status    # pool stats of each node
+make smoke     # open example.com through both engines
 ```
 
-Google ships Chrome for Linux on amd64 only, so on an arm64 host the Chrome
-node runs emulated.
+Run one engine or more replicas:
 
-## Use from Python
+```sh
+make up ENGINES=chrome
+docker compose --profile chrome up -d --scale chrome=3
+```
+
+Rebuild with `docker compose build --pull --no-cache` to pick up the newest
+browser builds.
+
+## Connect
+
+| Address | Engine | Client call |
+| --- | --- | --- |
+| `ws://localhost:9000/firefox` | Camoucat, Playwright protocol | `playwright.firefox.connect(url)` |
+| `ws://localhost:9000/chrome` | Google Chrome, CDP | `playwright.chromium.connect_over_cdp(url)` |
+| `http://localhost:9000/status/<engine>` | node stats | `curl` |
 
 ```python
 import asyncio
+
 from playwright.async_api import async_playwright
 
-async def main():
+
+async def main() -> None:
     async with async_playwright() as pw:
         browser = await pw.firefox.connect("ws://localhost:9000/firefox")
         context = await browser.new_context(proxy={"server": "http://host:port"})
@@ -65,15 +93,55 @@ async def main():
         print(await page.title())
         await browser.close()
 
+
 asyncio.run(main())
 ```
 
-## Add an engine
+The Firefox node is a Playwright server, so the client must use the same
+Playwright minor version as `engines/firefox/Dockerfile` (1.62). The Chrome node
+speaks CDP and works with any recent Playwright client.
 
-1. `node/engines/<name>.py` with `MODE`, `PROTOCOL`, `argv()` and `ws_url()`.
-2. `engines/<name>/Dockerfile` with `ENV ENGINE=<name>`.
-3. A service `<name>` in `compose.yml` and a backend `<name>` in `gateway/haproxy.cfg`.
+## Configuration
+
+Set in `.env`:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `POOL_SIZE` | `5` | warm browsers per Chrome node |
+| `FIREFOX_SESSIONS` | `20` | concurrent contexts per Firefox node |
+| `HEADLESS` | `0` | `1` runs Chrome with `--headless=new`, `0` runs it headed on Xvfb |
+
+Node-level knobs: `LAUNCH_TIMEOUT` (seconds, default 60), `BROWSER_LOGS=1` to
+pass browser stderr through, `BLOCK_IMAGES=1` and `CANVAS_NOISE=1` for Firefox.
+
+The gateway listens on `127.0.0.1:9000`; change the interface in `compose.yml`
+to serve clients on other hosts.
+
+## Project layout
+
+```
+gateway/haproxy.cfg     routing, balancing and the queue
+node/agent.py           keeps browsers warm, bridges client websockets
+node/engines/           one adapter per engine (mode, protocol, launch command)
+engines/<name>/         Dockerfile of each engine node
+examples/smoke.py       connect, open a page, print timings
+```
+
+## Development
+
+```sh
+make lint      # ruff, hadolint, dclint, compose and HAProxy config checks
+make format    # apply ruff fixes and formatting
+```
+
+To add an engine: write `node/engines/<name>.py` with `MODE`, `PROTOCOL`,
+`argv()` and `ws_url()`, add `engines/<name>/Dockerfile` with
+`ENV ENGINE=<name>`, then a `<name>` service in `compose.yml` and a `<name>`
+backend in `gateway/haproxy.cfg`.
+
+Google ships Chrome for Linux on amd64 only, so on an arm64 host the Chrome
+node runs emulated.
 
 ## License
 
-MIT
+[MIT](LICENSE)
