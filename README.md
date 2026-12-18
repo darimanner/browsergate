@@ -13,6 +13,8 @@ the gateway balances sessions across nodes and queues clients when every browser
 ![HAProxy](https://img.shields.io/badge/gateway-HAProxy%203.5-106DA9)
 ![Docker Compose](https://img.shields.io/badge/run-Docker%20Compose-2496ED?logo=docker&logoColor=white)
 
+<img src=".github/banner.svg" alt="Playwright clients connect to the gateway, which queues them and routes them to a Firefox node (one browser, a context per client) or Chrome nodes (a warm pool, a fresh Chrome per client)" width="100%">
+
 </div>
 
 ## Features
@@ -226,12 +228,14 @@ node/agent.py           keeps browsers warm, bridges client websockets
 node/engines/           one adapter per engine (mode, protocol, launch command)
 engines/<name>/         Dockerfile of each engine node
 examples/smoke.py       connect, open a page, print timings
+tests/                  unit tests of the node agent
 ```
 
 ## Development
 
 ```sh
 make lint      # ruff, hadolint, dclint, compose and HAProxy config checks
+make test      # unit tests: the context limit and the pool size, no Docker needed
 make format    # apply ruff fixes and formatting
 ```
 
