@@ -45,8 +45,8 @@ client's websocket to one of them. The engine module decides the mode:
 
 | Mode | Engine | Behaviour | Capacity per node |
 | --- | --- | --- | --- |
-| `pool` | chrome | one browser process per client, killed after the client leaves and replaced by a fresh one | `CHROME_POOL_SIZE` processes |
-| `shared` | firefox | one long-lived browser, a new context per client | `FIREFOX_SESSIONS` contexts |
+| `pool` | chrome | one browser process per client, killed after the client leaves and replaced by a fresh one | `CHROME_SESSIONS` clients, one Chrome process each |
+| `shared` | firefox | one long-lived browser, a new context per client | `FIREFOX_SESSIONS` clients in one browser |
 
 The engines differ because of where a browser keeps its fingerprint. Stock
 Chrome has one per process, so two clients in one Chrome would look like the
@@ -58,7 +58,7 @@ browser serves many clients and there is nothing to warm up.
 ### When a node is full
 
 HAProxy gives every node `maxconn` equal to its capacity. With
-`CHROME_POOL_SIZE=5` and five clients connected, a sixth client:
+`CHROME_SESSIONS=5` and five clients connected, a sixth client:
 
 1. goes to another Chrome node with a free slot, if there is one;
 2. otherwise waits in the gateway queue. When a client leaves, its browser is
@@ -67,9 +67,37 @@ HAProxy gives every node `maxconn` equal to its capacity. With
 3. gets HTTP 503 if it waits longer than `timeout queue` (120 s in
    `gateway/haproxy.cfg`).
 
-A node never runs more than `CHROME_POOL_SIZE` Chrome processes: ready,
-launching and in use together. Firefox nodes work the same way with
-`FIREFOX_SESSIONS` contexts.
+A Chrome node never runs more than `CHROME_SESSIONS` Chrome processes: ready,
+launching and in use together. Firefox nodes queue the same way past
+`FIREFOX_SESSIONS` clients.
+
+### Contexts, tabs and proxies
+
+Playwright sets a proxy per context, not per tab: every tab (page) of a context
+shares its proxy, cookies and storage. So one proxy needs one context, and the
+contexts are what costs memory:
+
+| 10 pages of example.com, headless | Firefox (Camoucat) | Chrome |
+| --- | --- | --- |
+| 10 contexts with one page each, compared with one context with 10 pages | about 1.3x the memory | about 2.3x the memory |
+
+Chrome gives every context its own renderer processes, which is where its
+extra cost comes from; a Camoucat context is light. The numbers are one run on
+macOS, summing process RSS, so treat them as a ratio, not as megabytes. Ten
+pages of the same site also share one renderer in a single Chrome context;
+across different sites the gap is smaller.
+
+The gateway counts clients (websocket connections), so the nodes also cap the
+contexts inside a connection: `CHROME_CONTEXTS_PER_SESSION` and
+`FIREFOX_CONTEXTS_PER_SESSION`, 1 by default. A node reads the client's
+requests and answers one that would open a context over the cap with a protocol
+error, so it never reaches the browser; Playwright raises it from
+`browser.new_context()` (or `browser.new_page()`, which opens a context too).
+For another proxy, connect again: every context then takes its own slot of
+`CHROME_SESSIONS` or `FIREFOX_SESSIONS`, and a node stays within its budget.
+The count is per connection and does not go down when a context is closed. On
+Chrome the default context that exists on connect is not counted; it has no
+proxy of its own.
 
 ## Quick start
 
@@ -123,17 +151,26 @@ speaks CDP and works with any recent Playwright client.
 
 ## Configuration
 
-Set in `.env`:
+Set in `.env` (copy `.env.example`). Every setting exists for both engines,
+with a `CHROME_` or `FIREFOX_` prefix:
+
+| Variable | Default (Chrome / Firefox) | Meaning |
+| --- | --- | --- |
+| `CHROME_SESSIONS`, `FIREFOX_SESSIONS` | `5` / `20` | Clients one node serves at once; the gateway queues the next one. On Chrome it is also the number of Chrome processes, one per client; on Firefox all clients share one browser. |
+| `CHROME_CONTEXTS_PER_SESSION`, `FIREFOX_CONTEXTS_PER_SESSION` | `1` / `1` | New contexts a client may open over one connection; one more gets an error. `0` turns the limit off. |
+| `CHROME_HEADLESS`, `FIREFOX_HEADLESS` | `0` / `1` | `1` runs the browser headless, `0` runs it headed on an Xvfb display inside the container. See [Headless or headed](#headless-or-headed). |
+
+Inside a node these arrive without the prefix (`SESSIONS`,
+`CONTEXTS_PER_SESSION`, `HEADLESS`); `compose.yml` maps them. A few more node
+settings have no `.env` entry; add them to a service's `environment` in
+`compose.yml`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `CHROME_POOL_SIZE` | `5` | Chrome processes per Chrome node, one per client |
-| `FIREFOX_SESSIONS` | `20` | contexts per Firefox node, all in one browser |
-| `CHROME_HEADLESS` | `0` | `1` runs Chrome with `--headless=new`, `0` runs it headed on Xvfb |
-| `FIREFOX_HEADLESS` | `1` | `1` runs Camoucat headless, `0` runs it headed on Xvfb |
-
-Node-level knobs: `LAUNCH_TIMEOUT` (seconds, default 60), `BROWSER_LOGS=1` to
-pass browser stderr through, `BLOCK_IMAGES=1` and `CANVAS_NOISE=1` for Firefox.
+| `LAUNCH_TIMEOUT` | `60` | Seconds a browser may take to start before the launch counts as failed. |
+| `BROWSER_LOGS` | off | `1` passes the browser's stderr to the container log. |
+| `BLOCK_IMAGES` | off | Firefox only: `1` blocks image requests. |
+| `CANVAS_NOISE` | off | Firefox only: `1` adds canvas noise. |
 
 ### Headless or headed
 

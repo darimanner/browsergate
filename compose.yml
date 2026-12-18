@@ -7,7 +7,8 @@ services:
   chrome:
     build: { context: ., dockerfile: engines/chrome/Dockerfile }
     environment:
-      POOL_SIZE: ${CHROME_POOL_SIZE:-5}
+      SESSIONS: ${CHROME_SESSIONS:-5}
+      CONTEXTS_PER_SESSION: ${CHROME_CONTEXTS_PER_SESSION:-1}
       HEADLESS: ${CHROME_HEADLESS:-0}
     restart: unless-stopped
     profiles: [ chrome, all ]
@@ -19,7 +20,8 @@ services:
   firefox:
     build: { context: ., dockerfile: engines/firefox/Dockerfile }
     environment:
-      MAX_SESSIONS: ${FIREFOX_SESSIONS:-20}
+      SESSIONS: ${FIREFOX_SESSIONS:-20}
+      CONTEXTS_PER_SESSION: ${FIREFOX_CONTEXTS_PER_SESSION:-1}
       HEADLESS: ${FIREFOX_HEADLESS:-1}
     restart: unless-stopped
     profiles: [ firefox, all ]
@@ -30,7 +32,7 @@ services:
     volumes:
       - ./gateway/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     environment:
-      POOL_SIZE: ${CHROME_POOL_SIZE:-5}
+      CHROME_SESSIONS: ${CHROME_SESSIONS:-5}
       FIREFOX_SESSIONS: ${FIREFOX_SESSIONS:-20}
     # Local only; change the interface to serve clients on other hosts.
     ports:

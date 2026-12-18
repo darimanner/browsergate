@@ -4,7 +4,7 @@ PLAYWRIGHT ?= 1.62.0
 RUFF     := uvx ruff@0.17.8
 HADOLINT := docker run --rm -v "$(CURDIR):/app" -w /app hadolint/hadolint:v2.16.1 hadolint
 DCLINT   := docker run --rm -v "$(CURDIR):/app" -w /app zavoloklom/dclint:3.1.0
-HAPROXY  := docker run --rm -v "$(CURDIR)/gateway/haproxy.cfg:/c.cfg:ro" -e POOL_SIZE=1 -e FIREFOX_SESSIONS=1 haproxy:3.5-alpine
+HAPROXY  := docker run --rm -v "$(CURDIR)/gateway/haproxy.cfg:/c.cfg:ro" -e CHROME_SESSIONS=1 -e FIREFOX_SESSIONS=1 haproxy:3.5-alpine
 
 .PHONY: help up down status logs smoke lint format
 
