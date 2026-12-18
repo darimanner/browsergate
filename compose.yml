@@ -8,7 +8,7 @@ services:
     build: { context: ., dockerfile: engines/chrome/Dockerfile }
     environment:
       POOL_SIZE: ${POOL_SIZE:-5}
-      HEADLESS: ${HEADLESS:-0}
+      HEADLESS: ${CHROME_HEADLESS:-0}
     restart: unless-stopped
     profiles: [ chrome, all ]
     # Chrome's sandbox needs user namespaces, which the default seccomp profile
@@ -20,6 +20,7 @@ services:
     build: { context: ., dockerfile: engines/firefox/Dockerfile }
     environment:
       MAX_SESSIONS: ${FIREFOX_SESSIONS:-20}
+      HEADLESS: ${FIREFOX_HEADLESS:-1}
     restart: unless-stopped
     profiles: [ firefox, all ]
     shm_size: 1g

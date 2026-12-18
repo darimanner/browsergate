@@ -13,8 +13,12 @@ PROTOCOL = "playwright"  # client: playwright.firefox.connect(ws)
 
 def argv(port: int, profile: str, seed: int) -> list[str]:
     del profile, seed  # Playwright server: per-context identity comes from the client
+    headless = os.environ.get("HEADLESS", "1") == "1"
     opts = {
-        "headless": True,
+        # Headed runs on the Xvfb display entrypoint.sh starts; Camoucat's own
+        # headless="virtual" display mode is deprecated.
+        "headless": headless,
+        **({} if headless else {"virtual_display": os.environ["DISPLAY"]}),
         "port": port,
         "ws_path": "pw",
         # The image keeps only Linux fonts, so the fingerprint must claim Linux too.

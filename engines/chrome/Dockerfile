@@ -15,7 +15,7 @@ COPY node/ /app/
 
 RUN useradd -m -u 1000 browser
 USER 1000
-ENV ENGINE=chrome XVFB=1 PYTHONUNBUFFERED=1
+ENV ENGINE=chrome HEADLESS=0 PYTHONUNBUFFERED=1
 EXPOSE 8000
 HEALTHCHECK --interval=5s --timeout=3s --start-period=60s \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]

@@ -109,10 +109,35 @@ Set in `.env`:
 | --- | --- | --- |
 | `POOL_SIZE` | `5` | warm browsers per Chrome node |
 | `FIREFOX_SESSIONS` | `20` | concurrent contexts per Firefox node |
-| `HEADLESS` | `0` | `1` runs Chrome with `--headless=new`, `0` runs it headed on Xvfb |
+| `CHROME_HEADLESS` | `0` | `1` runs Chrome with `--headless=new`, `0` runs it headed on Xvfb |
+| `FIREFOX_HEADLESS` | `1` | `1` runs Camoucat headless, `0` runs it headed on Xvfb |
 
 Node-level knobs: `LAUNCH_TIMEOUT` (seconds, default 60), `BROWSER_LOGS=1` to
 pass browser stderr through, `BLOCK_IMAGES=1` and `CANVAS_NOISE=1` for Firefox.
+
+### Headless or headed
+
+Every node can run its browser either way. A headed browser draws on an Xvfb
+display that `node/entrypoint.sh` starts inside the container; a headless one
+gets no display at all.
+
+Camoucat's display modes, as of camoucat 0.5.12:
+
+| Launch | Status |
+| --- | --- |
+| `headless=True` (`FIREFOX_HEADLESS=1`) | Recommended. Current builds render on the host GPU, or in software without one, with window-like geometry, so a page sees a normal window. No Xvfb needed. |
+| `headless="virtual"` or `"virtual-gpu"` (Camoucat starts its own Xvfb or Xorg) | Deprecated and due for removal; Camoucat warns at launch. Not used here. |
+| `headless=False` on a display you start yourself (`FIREFOX_HEADLESS=0`, `virtual_display=":99"`) | Supported, not deprecated. On current builds it gains nothing and costs an Xvfb per node. |
+| `headless=False` on a desktop | A normal window, for debugging. |
+
+Older builds are the exception. The native headless rendering ships only in
+builds that enable the Firefox pref `layers.gpu-process.allow-headless`, and
+only those warn about the virtual display. On a build without it, headless mode
+can still be told apart from a real window, so a headed browser on a display is
+still the better choice there.
+
+No mode promises that a page cannot detect automation; check on the sites you
+target.
 
 The gateway listens on `127.0.0.1:9000`; change the interface in `compose.yml`
 to serve clients on other hosts.
