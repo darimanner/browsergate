@@ -29,6 +29,25 @@ the gateway balances sessions across nodes and queues clients when every browser
   finds new replicas through Docker DNS.
 - **Plain Playwright client.** Any language with a Playwright client can connect.
 
+## Who it is for
+
+- **Scraping and data teams** whose crawlers need a real browser for some
+  pages: the crawler stays a plain Playwright client, and browsers live in one
+  place where they can be sized, restarted and updated without touching the
+  crawler code.
+- **Several services or workers sharing browsers.** Instead of every worker
+  launching its own Chrome, they all connect to one address; the gateway caps
+  how many browsers run and queues the rest, so a traffic spike waits instead
+  of running the host out of memory.
+- **Teams that compare engines.** The same client code runs against Camoucat
+  (a fingerprint per context) and stock Chrome (a fresh process per client), so
+  you can see which one a site treats better.
+- **End-to-end tests and automation** that want browsers already running in
+  Docker, without a browser install on every CI machine or laptop.
+
+It is not a hosted service: you run it on your own machines, and it adds no
+login on the gateway, so keep port 9000 on localhost or behind your own network.
+
 ## How it works
 
 ```mermaid
