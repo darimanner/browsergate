@@ -49,6 +49,7 @@ the gateway balances sessions across nodes and queues clients when every browser
 
 It is not a hosted service: you run it on your own machines, and it adds no
 login on the gateway, so keep port 9000 on localhost or behind your own network.
+The gateway refuses requests from web pages (any request with an `Origin` header).
 
 ## How it works
 
